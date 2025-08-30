@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Math Worksheet Generator (K–10)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    @media print { .no-print { display:none!important } body{background:white} .page{box-shadow:none!important} .page{ page-break-after: always; } .page:last-child{ page-break-after: auto; } }
+    body{ background:white }
+    .page{ background:white }
+
+    /* Plain-paper questions: remove boxes around each item */
+    .question{ border:0!important; box-shadow:none!important; background:transparent!important; padding:0!important; margin-bottom:10px; }
+
+    /* Taller answer line for handwriting */
+    .answer-line{ border-bottom:2px dotted #94a3b8; height:32px; margin-top:10px }
+
+    .example-step{ margin-left:1rem }
+    .diagram{ margin-top:6px }
+    /* Pretty horizontal fraction bar */
+    .frac{ display:inline-block; vertical-align:middle; text-align:center; line-height:1 }
+    .frac .num,.frac .den{ display:block; padding:0 0.25em; font-variant-numeric:tabular-nums }
+    .frac .bar{ display:block; border-top:2px solid #111827; margin:0.12em 0 }
+    table.mini{ border-collapse:collapse; font-size:12px; margin-top:6px }
+    table.mini th, table.mini td{ border:1px solid #94a3b8; padding:4px 6px }
+  </style>
+</head>
+<body class="bg-white text-gray-900">
+  <!-- Top app banner (blue/white) -->
+  <header class="no-print bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <h1 class="text-xl md:text-2xl font-bold tracking-wide">Math Worksheet Generator (K–10)</h1>
+      <div class="flex items-center gap-2">
+        <button id="printBtn" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20">Print</button>
+        <button id="resetBtn" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20">Reset</button>
+        <a href="#sheets" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20">Go to Sheet</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Error/debug banner -->
+  <div id="debugPanel" class="no-print hidden bg-red-50 text-red-800 border border-red-300 px-4 py-3">
+    <strong class="mr-2">Error:</strong><span id="debugText">—</span>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 md:px-6 py-6">
+    <!-- Controls -->
+    <section class="no-print grid md:grid-cols-3 gap-4">
+      <!-- Header Controls -->
+      <div class="border rounded-2xl shadow-sm p-4">
+        <h2 class="font-semibold text-blue-700 mb-3">Header</h2>
+        <label class="block text-sm mb-1">School name</label>
+        <input id="school" class="w-full border rounded-lg px-3 py-2 mb-3" value="Dream Center Academy Christian School" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm mb-1">Student name</label>
+            <input id="studentName" class="w-full border rounded-lg px-3 py-2" placeholder="Name" />
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Date</label>
+            <input id="dateInput" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+        </div>
+        <label class="block text-sm mt-3 mb-1">Worksheet type</label>
+        <select id="sheetType" class="w-full border rounded-lg px-3 py-2">
+          <option>Math Practice</option>
+          <option>Quiz</option>
+          <option>Math Test</option>
+          <option>Homework</option>
+          <option>Assignment</option>
+        </select>
+        <div class="mt-3 flex items-center gap-2">
+          <input id="includeExamples" type="checkbox" class="h-4 w-4" />
+          <label for="includeExamples" class="text-sm">Include Worked Example on page 1</label>
+        </div>
+        <div class="mt-2 flex items-center gap-2">
+          <input id="includeDiagrams" type="checkbox" class="h-4 w-4" checked />
+          <label for="includeDiagrams" class="text-sm">Include diagrams where helpful</label>
+        </div>
+        <label class="block text-sm mt-2 mb-1">(Optional) Custom example notes</label>
+        <textarea id="customExample" class="w-full border rounded-lg px-3 py-2 text-sm" rows="3" placeholder="Type steps or hints you want to appear above the questions..."></textarea>
+      </div>
+
+      <!-- Scope Controls -->
+      <div class="border rounded-2xl shadow-sm p-4">
+        <h2 class="font-semibold text-blue-700 mb-3">Scope</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm mb-1">Grade</label>
+            <select id="grade" class="w-full border rounded-lg px-3 py-2"></select>
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Strand</label>
+            <select id="strand" class="w-full border rounded-lg px-3 py-2"></select>
+          </div>
+        </div>
+        <label class="block text-sm mt-3 mb-1">Subtopics</label>
+        <select id="subtopics" class="w-full border rounded-lg px-3 py-2" multiple size="14"></select>
+        <p class="text-xs text-gray-500 mt-2">Tip: Hold Ctrl (Windows) or ⌘ (Mac) to select more than one.</p>
+        <div class="mt-3 flex items-center gap-2">
+          <input id="mixAcross" type="checkbox" class="h-4 w-4" />
+          <label for="mixAcross" class="text-sm">Mix across <em>all</em> strands (ignore Strand/Subtopics)</label>
+        </div>
+      </div>
+
+      <!-- Options Controls -->
+      <div class="border rounded-2xl shadow-sm p-4">
+        <h2 class="font-semibold text-blue-700 mb-3">Options</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm mb-1">Pages</label>
+            <select id="pages" class="w-full border rounded-lg px-3 py-2">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Questions per page</label>
+            <input id="perPage" type="number" min="5" max="40" value="12" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Columns</label>
+            <select id="columns" class="w-full border rounded-lg px-3 py-2">
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Mixing</label>
+            <select id="mixMode" class="w-full border rounded-lg px-3 py-2">
+              <option value="random">Random</option>
+              <option value="balanced">Balanced by subtopic</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Seed</label>
+            <input id="seed" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+          <div class="flex items-end gap-2">
+            <input id="showAnswers" type="checkbox" class="h-4 w-4" />
+            <label for="showAnswers" class="text-sm">Include Answer Key</label>
+          </div>
+        </div>
+        <div class="mt-4 flex gap-3">
+          <button id="generateBtn" class="flex-1 px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700">Generate</button>
+          <button id="clearBtn" class="px-4 py-2 rounded-xl border">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Worksheet Output (multi-page container) -->
+    <section id="sheets" class="mt-6"></section>
+
+    <!-- Answer key -->
+    <section id="answerKey" class="mt-8 hidden bg-white rounded-2xl shadow p-6 border">
+      <h3 class="font-semibold text-blue-700 text-lg">Answer Key</h3>
+      <ol id="answersList" class="list-decimal pl-6 mt-2 space-y-1"></ol>
+    </section>
+  </main>
+
+  <footer class="no-print border-t mt-10">
+    <div class="max-w-6xl mx-auto px-4 py-6 text-sm text-gray-600">
+      <div class="flex items-center justify-between">
+        <p class="text-gray-500">© <span id="yearOut"></span> Dream Center Academy Christian School</p>
+        <p class="text-gray-400">White & blue UI • GitHub Pages ready • Multi‑page</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ---------- Error handling ----------
+    const showError = (msg) => {
+      const p = document.getElementById('debugPanel');
+      const t = document.getElementById('debugText');
+      if (p && t) { t.textContent = msg; p.classList.remove('hidden'); }
+      console.error(msg);
+    };
+    window.addEventListener('error', (e) => showError(e.message || String(e)));
+
+    // ---------- Utilities ----------
+    const todayStr = () => new Date().toLocaleDateString();
+    const byId = (id) => document.getElementById(id);
+
+    function mulberry32(a){return function(){let t=a+=0x6D2B79F5; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }}
+    function seedFromString(s){let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+
+    const randInt=(rng,min,max)=>Math.floor(rng()*(max-min+1))+min;
+    const choice=(rng,arr)=>arr[Math.floor(rng()*arr.length)];
+
+    const gcd=(a,b)=>b===0?Math.abs(a):gcd(b,a%b);
+    const simplifyFrac=(n,d)=>{const g=gcd(n,d);return[n/g,d/g]};
+
+    // Pretty horizontal fraction helper
+    const fracHTML=(n,d)=>`<span class="frac"><span class="num">${n}</span><span class="bar"></span><span class="den">${d}</span></span>`;
+
+    // ---------- Curriculum lists ----------
+    const GRADES=["K",1,2,3,4,5,6,7,8,9,10].map(String);
+    const STRANDS={
+      "Numbers & Number System":[
+        "Count forward/backward","Place value (tens, hundreds, thousands)","Compare numbers","Order numbers","Rounding",
+        "Factors & multiples","Prime & composite numbers","Integers: add/subtract","Integers: multiply/divide",
+        "Decimals: add/subtract","Decimals: multiply/divide","Order of operations"
+      ],
+      "Algebra & Algebraic Thinking":[
+        "Evaluate expressions","Distributive property","Simplify expressions","One-step equations","Two-step equations",
+        "Inequalities","Arithmetic patterns","Sequences","Linear equations","Word problems"
+      ],
+      "Fractions & Decimals":[
+        "Compare fractions","Equivalent fractions","Simplify fractions","Mixed ↔ improper","Add/subtract fractions",
+        "Multiply fractions","Divide fractions","Add/subtract decimals","Multiply decimals","Divide decimals"
+      ],
+      "Measurement & Geometry":[
+        "Length/weight/capacity units","Convert units","Perimeter","Area of rectangles/triangles","Volume of prisms",
+        "Elapsed time","Angles: measure/classify","2D shapes","3D shapes","Symmetry & transformations","Coordinate plane: read points","Coordinate plane: plot points","Coordinate plane: quadrant","Coordinate plane: distance (H/V)"
+      ],
+      "Data, Statistics & Probability":[
+        "Read bar graphs","Read line graphs","Interpret tables","Mean/median/mode/range",
+        "Probability with coins/dice","Simple probability fractions","Probability word problems"
+      ]
+    };
+
+    // Map UI worksheet types to display labels (green bold in header)
+    const TYPE_MAP = {
+      "Math Practice": "Mathematics Practice Questions",
+      "Quiz": "Mathematics Quiz",
+      "Math Test": "Mathematics Test",
+      "Homework": "Mathematics Homework",
+      "Assignment": "Mathematics Assessments"
+    };
+
+    // ---------- Diagram helpers (unchanged) ----------
+    function diagramRect(labelL,labelW,L,W){
+      const w=160,h=110,pad=15,rx=w-pad*2,ry=h-pad*2;
+      return `<svg class="diagram" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+        <rect x="${pad}" y="${pad}" width="${rx}" height="${ry}" fill="none" stroke="#2563eb" stroke-width="2"/>
+        <text x="${w/2}" y="${pad-2}" font-size="12" text-anchor="middle" fill="#1f2937">${labelW}: ${W}</text>
+        <text x="${pad-2}" y="${h/2}" font-size="12" text-anchor="end" fill="#1f2937" transform="rotate(-90 ${pad-2},${h/2})">${labelL}: ${L}</text>
+      </svg>`;
+    }
+    function diagramAngle(theta){
+      const w=150,h=120,cx=40,cy=80,r=60,rad=(deg)=>deg*Math.PI/180;
+      const x1=cx+r,y1=cy,x2=cx+r*Math.cos(rad(theta)),y2=cy-r*Math.sin(rad(theta));
+      return `<svg class="diagram" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+        <line x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}" stroke="#2563eb" stroke-width="2"/>
+        <line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="#2563eb" stroke-width="2"/>
+        <path d="M ${cx+r*0.3} ${cy} A ${r*0.3} ${r*0.3} 0 0 1 ${cx+0.3*r*Math.cos(rad(theta))} ${cy-0.3*r*Math.sin(rad(theta))}" fill="none" stroke="#60a5fa" stroke-width="2"/>
+        <text x="${cx+20}" y="${cy-10}" font-size="12" fill="#1f2937">${theta}°</text>
+      </svg>`;
+    }
+    function diagramFractionBars(a1,d1,a2,d2){
+      const W=180,H=40,pad=5; function barHTML(a,d,dy){let rects=''; for(let i=0;i<d;i++){const x=pad+i*((W-2*pad)/d),segW=(W-2*pad)/d,fill=i<a?'#93c5fd':'#ffffff'; rects+=`<rect x="${x}" y="${dy}" width="${segW-1}" height="${H/2-8}" fill="${fill}" stroke="#2563eb" stroke-width="1"/>`; } return rects; }
+      return `<svg class="diagram" width="${W}" height="${H}">${barHTML(a1,d1,6)}${barHTML(a2,d2,H/2+2)}</svg>`;
+    }
+    function diagramBarGraph(labels,values){
+      const W=260, H=160, pad=28;
+      const rawMax = Math.max(...values, 1);
+      const tickCount = 5;
+      const step = Math.ceil(rawMax / tickCount);
+      const yMax = step * tickCount;
+      const scale = (H - 2*pad) / yMax;
+      const yOf = (v) => H - pad - v*scale;
+
+      const bw = (W - 2*pad) / values.length * 0.6;
+      const gap = (W - 2*pad) / values.length * 0.4;
+
+      let grid = '';
+      for(let t=0; t<=yMax; t+=step){
+        const y = yOf(t);
+        grid += `<line x1="${pad}" y1="${y}" x2="${W-pad}" y2="${y}" stroke="#e5e7eb"/>` +
+                `<line x1="${pad-4}" y1="${y}" x2="${pad}" y2="${y}" stroke="#111827"/>` +
+                `<text x="${pad-8}" y="${y+4}" font-size="11" text-anchor="end" fill="#111827">${t}</text>`;
+      }
+      const yAxis = `<line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H-pad}" stroke="#2563eb" stroke-width="2"/>`;
+
+      let bars='';
+      for(let i=0;i<values.length;i++){
+        const x = pad + i*(bw+gap);
+        const h = values[i]*scale;
+        const y = yOf(values[i]);
+        bars += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="#93c5fd" stroke="#2563eb"/>`+
+                `<text x="${x+bw/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="#374151">${labels[i]}</text>`+
+                `<text x="${x+bw/2}" y="${y-4}" font-size="11" text-anchor="middle" fill="#111827">${values[i]}</text>`;
+      }
+      const xAxis = `<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#6b7280"/>`;
+
+      return `<svg class="diagram" width="${W}" height="${H}">${grid}${yAxis}${bars}${xAxis}</svg>`;
+    }
+    function diagramLineGraph(labels,values){
+      const W=260,H=150,pad=26,max=Math.max(...values,1),step=(W-2*pad)/(values.length-1);
+      let pts=''; for(let i=0;i<values.length;i++){ const x=pad+i*step,y=H-pad-(H-2*pad)*values[i]/max; pts+=`${x},${y} `; }
+      let dots=''; for(let i=0;i<values.length;i++){ const x=pad+i*step,y=H-pad-(H-2*pad)*values[i]/max; dots+=`<circle cx="${x}" cy="${y}" r="3" fill="#2563eb"/>`; }
+      let xlabels=''; for(let i=0;i<labels.length;i++){ const x=pad+i*step; xlabels+=`<text x="${x}" y="${H-6}" font-size="11" text-anchor="middle" fill="#374151">${labels[i]}</text>`; }
+      return `<svg class="diagram" width="${W}" height="${H}"><polyline points="${pts.trim()}" fill="none" stroke="#2563eb" stroke-width="2"/>${dots}<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#6b7280"/>${xlabels}</svg>`;
+    }
+    function diagramCoordPlane(points=[], range=5, showPoints=true){
+      const W=260,H=260,pad=28,S=(W-2*pad)/(2*range),cx=W/2,cy=H/2,toX=(x)=>cx+x*S,toY=(y)=>cy-y*S;
+      let grid=''; for(let i=-range;i<=range;i++){ const gx=toX(i),gy=toY(i); grid+=`<line x1="${gx}" y1="${pad}" x2="${gx}" y2="${H-pad}" stroke="#e5e7eb"/>`; grid+=`<line x1="${pad}" y1="${gy}" x2="${W-pad}" y2="${gy}" stroke="#e5e7eb"/>`; }
+      const axes=`<line x1="${pad}" y1="${cy}" x2="${W-pad}" y2="${cy}" stroke="#2563eb" stroke-width="2"/>`+`<line x1="${cx}" y1="${pad}" x2="${cx}" y2="${H-pad}" stroke="#2563eb" stroke-width="2"/>`;
+      let ticks=''; for(let i=-range;i<=range;i++){ if(i===0) continue; const gx=toX(i),gy=toY(i); ticks+=`<line x1="${gx}" y1="${cy-4}" x2="${gx}" y2="${cy+4}" stroke="#111827"/>`+`<text x="${gx}" y="${cy+16}" font-size="11" text-anchor="middle" fill="#111827">${i}</text>`+`<line x1="${cx-4}" y1="${gy}" x2="${cx+4}" y2="${gy}" stroke="#111827"/>`+`<text x="${cx-10}" y="${gy+4}" font-size="11" text-anchor="end" fill="#111827">${i}</text>`; }
+      let pts=''; if(showPoints){ for(let i=0;i<points.length;i++){ const p=points[i],x=toX(p.x),y=toY(p.y),label=p.label||(points.length>1?String.fromCharCode(65+i):''); pts+=`<circle cx="${x}" cy="${y}" r="4" fill="#ef4444" stroke="#991b1b"/>`; if(label){ pts+=`<text x="${x+8}" y="${y-6}" font-size="12" fill="#111827">${label}</text>`; } } }
+      return `<svg class="diagram" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${axes}${ticks}${pts}</svg>`;
+    }
+    function diagramCoin(){
+      const W=120,H=120; const cx=W/2, cy=H/2, r=48;
+      return `<svg class="diagram" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="#fefce8" stroke="#eab308" stroke-width="3"/>
+        <text x="${cx}" y="${cy+5}" font-size="40" text-anchor="middle" fill="#1f2937">¢</text>
+        <text x="${cx}" y="${H-10}" font-size="12" text-anchor="middle" fill="#374151">Fair coin</text>
+      </svg>`;
+    }
+    function diagramDie(){
+      const W=120,H=120; const pad=18; const face=`<rect x="${pad}" y="${pad}" width="${W-2*pad}" height="${H-2*pad}" rx="14" ry="14" fill="#ffffff" stroke="#2563eb" stroke-width="3"/>`;
+      const cx=W/2, cy=H/2, off=22;
+      const dots=[[cx,cy],[cx-off,cy-off],[cx+off,cy+off],[cx+off,cy-off],[cx-off,cy+off],[cx-off,cy],[cx+off,cy]];
+      const draw=(i)=>`<circle cx="${dots[i][0]}" cy="${dots[i][1]}" r="5" fill="#111827"/>`;
+      const pips=draw(0)+draw(1)+draw(2)+draw(3)+draw(4)+draw(5)+draw(6);
+      return `<svg class="diagram" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${face}${pips}<text x="${W/2}" y="${H-8}" font-size="12" text-anchor="middle" fill="#374151">Fair die</text></svg>`;
+    }
+    function diagramBag2(red, blue, highlight){
+      const W=300, H=130; const pad=10; const L=100;
+      const bagX=L+pad, bagY=pad, bagW=W-L-2*pad, bagH=H-2*pad;
+      const ansY=28;
+      const hi = (highlight||'').toUpperCase();
+      const prompt = hi? `Find P(${hi})` : 'Find P( )';
+      const leftPanel = `
+        <text x="${pad+2}" y="18" font-size="12" fill="#111827">${prompt}</text>
+        <line x1="${pad+2}" y1="${ansY}" x2="${L-pad-2}" y2="${ansY}" stroke="#111827" stroke-width="1"/>
+        <circle cx="${pad+10}" cy="${H/2-18}" r="5" fill="#ef4444" stroke="#1f2937" stroke-width="0.5"/>
+        <text x="${pad+22}" y="${H/2-14}" font-size="12" fill="#111827">Red (R)</text>
+        <circle cx="${pad+10}" cy="${H/2+18}" r="5" fill="#3b82f6" stroke="#1f2937" stroke-width="0.5"/>
+        <text x="${pad+22}" y="${H/2+22}" font-size="12" fill="#111827">Blue (B)</text>`;
+      const bag=`<rect x="${bagX}" y="${bagY}" width="${bagW}" height="${bagH}" rx="16" ry="16" fill="#f0f9ff" stroke="#2563eb"/>`;
+      const drawRow=(count,color,yy)=>{ let s=''; const r=7, gap=20; let x=bagX+18; for(let i=0;i<count;i++){ s+=`<circle cx="${x}" cy="${yy}" r="${r}" fill="${color}" stroke="#0f172a" stroke-width="0.5"/>`; x+=gap; } return s; };
+      const balls = drawRow(red,'#ef4444',H/2-18) + drawRow(blue,'#3b82f6',H/2+18);
+      return `<svg class="diagram" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${leftPanel}${bag}${balls}</svg>`;
+    }
+    function diagramBag3(g,y,b,highlight){
+      const W=320, H=150; const pad=10; const L=120;
+      const bagX=L+pad, bagY=pad, bagW=W-L-2*pad, bagH=H-2*pad;
+      const ansY=30;
+      let hi=''; if(highlight){ const h=String(highlight).toLowerCase(); if(h.startsWith('g')) hi='G'; else if(h.startsWith('y')) hi='Y'; else if(h.startsWith('b')) hi='B'; else hi=highlight.toString().toUpperCase(); }
+      const prompt = hi? `Find P(${hi})` : 'Find P( )';
+      const leftPanel = `
+        <text x="${pad+2}" y="20" font-size="12" fill="#111827">${prompt}</text>
+        <line x1="${pad+2}" y1="${ansY}" x2="${L-pad-2}" y2="${ansY}" stroke="#111827" stroke-width="1"/>
+        <circle cx="${pad+10}" cy="${H/2-28}" r="5" fill="#10b981" stroke="#0f172a" stroke-width="0.5"/>
+        <text x="${pad+22}" y="${H/2-24}" font-size="12" fill="#111827">Green (G)</text>
+        <circle cx="${pad+10}" cy="${H/2}" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="0.5"/>
+        <text x="${pad+22}" y="${H/2+4}" font-size="12" fill="#111827">Yellow (Y)</text>
+        <circle cx="${pad+10}" cy="${H/2+28}" r="5" fill="#3b82f6" stroke="#0f172a" stroke-width="0.5"/>
+        <text x="${pad+22}" y="${H/2+32}" font-size="12" fill="#111827">Blue (B)</text>`;
+      const bag=`<rect x="${bagX}" y="${bagY}" width="${bagW}" height="${bagH}" rx="16" ry="16" fill="#ecfeff" stroke="#06b6d4"/>`;
+      const drawRow=(count,color,yy)=>{ let s=''; const r=7, gap=18; let x=bagX+18; for(let i=0;i<count;i++){ s+=`<circle cx="${x}" cy="${yy}" r="${r}" fill="${color}" stroke="#0f172a" stroke-width="0.5"/>`; x+=gap; } return s; };
+      const balls = drawRow(g,'#10b981',H/2-28) + drawRow(y,'#f59e0b',H/2) + drawRow(b,'#3b82f6',H/2+28);
+      return `<svg class="diagram" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${leftPanel}${bag}${balls}</svg>`;
+    }
+
+    // ---------- Generators (same as previous full version) ----------
+    const Gen={
+      "Count forward/backward":(rng)=>{const n=randInt(rng,1,50);return{q:`Count forward 5 numbers starting from ${n}.`,a:Array.from({length:5},(_,i)=>n+i).join(', ')}} ,
+      "Place value (tens, hundreds, thousands)":(rng)=>{const n=randInt(rng,100,9999),places=['ones','tens','hundreds','thousands'];const s=String(n),place=choice(rng,places.slice(places.length-s.length));const idx=places.indexOf(place);const val=Math.floor(n/Math.pow(10,idx))%10*Math.pow(10,idx);return{q:`Determine the value of the ${place} digit in ${n}.`,a:String(val)}} ,
+      "Compare numbers":(rng)=>{const a=randInt(rng,0,9999),b=randInt(rng,0,9999);return{q:`Fill in with <, >, or = : ${a} __ ${b}`,a:a<b?'<' : a>b?'>' :'='}} ,
+      "Order numbers":(rng)=>{const arr=Array.from({length:5},()=>randInt(rng,-50,50));return{q:`Order ascending: [${arr.join(', ')}]`,a:arr.slice().sort((x,y)=>x-y).join(', ')}} ,
+      "Rounding":(rng)=>{const n=randInt(rng,100,9999);const unit=choice(rng,['nearest 10','nearest 100']);const f=unit==='nearest 10'?10:100;return{q:`Round ${n} to the ${unit}.`,a:String(Math.round(n/f)*f)}} ,
+      "Factors & multiples":(rng)=>{const n=randInt(rng,10,60),k=randInt(rng,2,10);return{q:`Decide if ${k} is a factor of ${n}.`,a:n%k===0?'Yes':'No'}} ,
+      "Prime & composite numbers":(rng)=>{const n=randInt(rng,2,97);const prime=(m)=>{if(m<2)return false;for(let i=2;i*i<=m;i++){if(m%i===0)return false;}return true;};return{q:`State whether ${n} is prime or composite.`,a:prime(n)?'prime':'composite'}} ,
+      "Integers: add/subtract":(rng)=>{const a=randInt(rng,-20,20),b=randInt(rng,-20,20);return{q:`Compute: ${a} ${b>=0?'+':'−'} ${Math.abs(b)}`,a:String(a+b)}} ,
+      "Integers: multiply/divide":(rng)=>{const a=randInt(rng,-12,12)||1,b=randInt(rng,-12,12)||1,op=choice(rng,['×','÷']);return op==='×'?{q:`Multiply: ${a} × ${b}`,a:String(a*b)}:{q:`Divide: ${a*b} ÷ ${a}`,a:String(b)}} ,
+      "Decimals: add/subtract":(rng)=>{const a=(randInt(rng,10,999)/10).toFixed(1),b=(randInt(rng,10,999)/10).toFixed(1);return{q:`Add: ${a} + ${b}`,a:String((+a + +b).toFixed(1))}} ,
+      "Decimals: multiply/divide":(rng)=>{const a=(randInt(rng,10,300)/10).toFixed(1),b=(randInt(rng,2,90)/10).toFixed(1),op=choice(rng,['×','÷']);return op==='×'?{q:`Multiply: ${a} × ${b}`,a:String((+a*+b).toFixed(2))}:{q:`Divide: ${a} ÷ ${b}`,a:String((+a/+b).toFixed(2))}} ,
+      "Order of operations":(rng)=>{const a=randInt(rng,10,99),b=randInt(rng,2,12),c=randInt(rng,2,12),par=randInt(rng,0,1)===1;const exp=par?`(${a}+${b})×${c}`:`${a}+${b}×${c}`;return{q:`Evaluate: ${exp}`,a:String(par?(a+b)*c:a+b*c)}} ,
+      "Evaluate expressions":(rng)=>{const x=randInt(rng,-5,10),A=randInt(rng,2,8),B=randInt(rng,-5,9);return{q:`Evaluate ${A}x ${B>=0?'+':'−'} ${Math.abs(B)} for x=${x}.`,a:String(A*x+B)}} ,
+      "Distributive property":(rng)=>{const a=randInt(rng,2,6),b=randInt(rng,1,9),c=randInt(rng,1,9);return{q:`Expand: ${a}(${b}+${c})`,a:`${a*b}+${a*c}`}} ,
+      "Simplify expressions":(rng)=>{const a=randInt(rng,1,9),b=randInt(rng,1,9),c=randInt(rng,0,9);return{q:`Simplify: ${a}x + ${b}x ${c?`− ${c}`:''}`,a:`${a+b}x ${c?`− ${c}`:''}`}} ,
+      "One-step equations":(rng)=>{const a=randInt(rng,2,12),x=randInt(rng,-9,9),t=choice(rng,['add','sub','mul','div']);let q,ans; if(t==='add'){q=`x + ${a} = ${x+a}`;ans=x;} else if(t==='sub'){q=`x − ${a} = ${x-a}`;ans=x;} else if(t==='mul'){q=`${a}x = ${a*x}`;ans=x;} else {q=`x ÷ ${a} = ${x/a}`;ans=x;} return{q:`Solve: ${q}`,a:String(ans)}} ,
+      "Two-step equations":(rng)=>{const A=randInt(rng,2,9),B=randInt(rng,-10,10),x=randInt(rng,-10,10),C=A*x+B;return{q:`Solve: ${A}x ${B>=0?'+':'−'} ${Math.abs(B)} = ${C}`,a:String(x)}} ,
+      "Inequalities":(rng)=>{const a=randInt(rng,2,8),b=randInt(rng,-10,10),x=randInt(rng,-10,10),op=choice(rng,['>','<','≥','≤']); const pivot=(op==='>'||op==='≥')?x-1:x+1; const rhs=a*pivot+b; return{q:`Solve: ${a}x ${op} ${rhs}`,a:`x ${op} ${pivot}`}} ,
+      "Arithmetic patterns":(rng)=>{const start=randInt(rng,-10,20),step=randInt(rng,1,9);return{q:`Continue the pattern by 3 terms: ${start}, ${start+step}, ${start+2*step}, …`,a:`${start+3*step}, ${start+4*step}, ${start+5*step}`}} ,
+      "Sequences":(rng)=>{const a1=randInt(rng,-10,10),d=randInt(rng,1,9),n=randInt(rng,4,8);return{q:`Find term ${n} of the arithmetic sequence with a₁=${a1}, d=${d}.`,a:String(a1+(n-1)*d)}} ,
+      "Linear equations":(rng)=>{const A=randInt(rng,2,9),B=randInt(rng,-10,10),C=randInt(rng,-10,10);return{q:`Solve: ${A}x ${B>=0?'+':'−'} ${Math.abs(B)} = ${C}`,a:String((C-B)/A)}} ,
+      "Word problems":(rng)=>{const items=['pencils','apples','stickers'],item=choice(rng,items),a=randInt(rng,5,20),b=randInt(rng,1,15);return{q:`A student has ${a} ${item} and gets ${b} more. Give the new total.`,a:String(a+b)}} ,
+      "Compare fractions":(rng)=>{const d1=randInt(rng,2,12),d2=randInt(rng,2,12),a1=randInt(rng,1,d1-1),a2=randInt(rng,1,d2-1);const v=a1/d1-a2/d2;const left=fracHTML(a1,d1),right=fracHTML(a2,d2);const ans=v===0?'equal':(v>0?left:right);return{q:`Which is greater: ${left} or ${right}?`,a:ans,meta:{type:'frac_compare',a1,d1,a2,d2}}} ,
+      "Equivalent fractions":(rng)=>{const d=randInt(rng,2,10),a=randInt(rng,1,d-1),k=randInt(rng,2,6);return{q:`Write an equivalent fraction to ${fracHTML(a,d)} with denominator ${d*k}.`,a:fracHTML(a*k,d*k)}} ,
+      "Simplify fractions":(rng)=>{const d=randInt(rng,2,12),k=randInt(rng,2,6),a=randInt(rng,1,d-1)*k;return{q:`Simplify ${fracHTML(a,d*k)}.`,a:fracHTML(a/k,d)}} ,
+      "Mixed ↔ improper":(rng)=>{const w=randInt(rng,1,9),n=randInt(rng,1,9),d=randInt(rng,n+1,12);return{q:`Convert to improper: ${w} ${fracHTML(n,d)}`,a:fracHTML(w*d+n,d)}} ,
+      "Add/subtract fractions":(rng)=>{const d=randInt(rng,2,12),a=randInt(rng,0,d),b=randInt(rng,0,d);const [sn,sd]=simplifyFrac(a+b,d);return{q:`Compute: ${fracHTML(a,d)} + ${fracHTML(b,d)}`,a:fracHTML(sn,sd)}} ,
+      "Multiply fractions":(rng)=>{const a1=randInt(rng,1,9),d1=randInt(rng,2,12),a2=randInt(rng,1,9),d2=randInt(rng,2,12);const [n,dd]=simplifyFrac(a1*a2,d1*d2);return{q:`Compute: ${fracHTML(a1,d1)} × ${fracHTML(a2,d2)}`,a:fracHTML(n,dd)}} ,
+      "Divide fractions":(rng)=>{const a1=randInt(rng,1,9),d1=randInt(rng,2,12),a2=randInt(rng,1,9),d2=randInt(rng,2,12);const [n,dd]=simplifyFrac(a1*d2,d1*a2);return{q:`Compute: ${fracHTML(a1,d1)} ÷ ${fracHTML(a2,d2)}`,a:fracHTML(n,dd)}} ,
+      "Add/subtract decimals":(rng)=>{const a=(randInt(rng,10,999)/10).toFixed(1),b=(randInt(rng,10,999)/10).toFixed(1);return{q:`Add: ${a} + ${b}`,a:String((+a + +b).toFixed(1))}} ,
+      "Multiply decimals":(rng)=>{const a=(randInt(rng,10,300)/10).toFixed(1),b=(randInt(rng,2,90)/10).toFixed(1);return{q:`Multiply: ${a} × ${b}`,a:String((+a*+b).toFixed(2))}} ,
+      "Divide decimals":(rng)=>{const b=(randInt(rng,2,90)/10).toFixed(1);const a=(+(randInt(rng,10,300)/10).toFixed(1)*+b).toFixed(1);return{q:`Divide: ${a} ÷ ${b}`,a:String((+a/+b).toFixed(2))}} ,
+      "Length/weight/capacity units":(rng)=>{const kinds=[["cm","m",100],["m","km",1000],["g","kg",1000],["mL","L",1000]];const [u1,u2,f]=choice(rng,kinds),val=randInt(rng,2,900);const ans=(val/f).toFixed(3).replace(/\.0+$/,'');return{q:`Convert ${val} ${u1} to ${u2}.`,a:`${ans} ${u2}`}} ,
+      "Convert units":(rng)=>{const kinds=[["m","cm",100],["km","m",1000],["kg","g",1000],["L","mL",1000]];const [u1,u2,f]=choice(rng,kinds),val=randInt(rng,2,90);return{q:`Convert ${val} ${u1} to ${u2}.`,a:`${val*f} ${u2}`}} ,
+      "Perimeter":(rng)=>{const L=randInt(rng,2,20),W=randInt(rng,2,20);return{q:`A rectangle has length ${L} cm and width ${W} cm. Find its perimeter.`,a:`${2*(L+W)} cm`,meta:{type:'perimeter_rect',L,W}}} ,
+      "Area of rectangles/triangles":(rng)=>{const shape=choice(rng,['rect','tri']); if(shape==='rect'){const L=randInt(rng,2,20),W=randInt(rng,2,20);return{q:`Find the area of the rectangle.`,a:`${L*W} cm²`,meta:{type:'area_rect',L,W}}; } else {const b=randInt(rng,2,20),h=randInt(rng,2,20);return{q:`A triangle has base ${b} cm and height ${h} cm. Compute its area.`,a:`${0.5*b*h} cm²`,meta:{type:'area_tri',b,h}}; }} ,
+      "Volume of prisms":(rng)=>{const L=randInt(rng,2,12),W=randInt(rng,2,12),H=randInt(rng,2,12);return{q:`Find the volume of a rectangular prism with dimensions ${L} cm × ${W} cm × ${H} cm.`,a:`${L*W*H} cm³`}} ,
+      "Elapsed time":(rng)=>{const sh=randInt(rng,7,11),sm=choice(rng,[0,15,30,45]),dur=choice(rng,[20,35,50,75]); let m=sm+dur,h=sh+Math.floor(m/60); m%=60; return{q:`Start ${String(sh).padStart(2,'0')}:${String(sm).padStart(2,'0')}; add ${dur} minutes. Give the end time.`,a:`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`}} ,
+      "Angles: measure/classify":(rng)=>{const deg=[30,45,60,90,120,150][randInt(rng,0,5)];return{q:`Classify the angle: ${deg}°.`,a:deg<90?'acute':(deg===90?'right':'obtuse'),meta:{type:'angle',deg}}} ,
+      "2D shapes":(rng)=>{const shapes=[["triangle",3],["square",4],["rectangle",4],["pentagon",5],["hexagon",6],["octagon",8]];const [name,sides]=choice(rng,shapes);return{q:`How many sides does a ${name} have?`,a:String(sides)}} ,
+      "3D shapes":(rng)=>{const shapes=[["cube",6],["rectangular prism",6],["triangular prism",5],["square pyramid",5]];const [name,faces]=choice(rng,shapes);return{q:`How many faces does a ${name} have?`,a:String(faces)}} ,
+      "Symmetry & transformations":(rng)=>{const shapes=[["square",4],["rectangle (not a square)",2],["equilateral triangle",3],["circle",Infinity]];const [name,lines]=choice(rng,shapes);return{q:`How many lines of symmetry does a ${name} have?`,a:lines===Infinity?'infinitely many':String(lines)}} ,
+      "Coordinate plane: read points":(rng)=>{const range=5; let x=randInt(rng,-range,range),y=randInt(rng,-range,range); if(x===0) x=1; if(y===0) y=2; const p={x,y}; return{q:`State the coordinates of the plotted point.`,a:`(${x}, ${y})`,meta:{type:'coord',points:[p],range}}} ,
+      "Coordinate plane: plot points":(rng)=>{const range=5; let x=randInt(rng,-range,range),y=randInt(rng,-range,range); if(x===0) x=2; if(y===0) y=-3; return{q:`Plot the point (${x}, ${y}) on the grid.`,a:`(${x}, ${y})`,meta:{type:'coord_blank',points:[{x,y}],range}}} ,
+      "Coordinate plane: quadrant":(rng)=>{let x=randInt(rng,-5,5),y=randInt(rng,-5,5); if(x===0) x=1; if(y===0) y=1; const quad=x>0&&y>0?'Quadrant I':x<0&&y>0?'Quadrant II':x<0&&y<0?'Quadrant III':'Quadrant IV'; return{q:`Identify the quadrant of (${x}, ${y}).`,a:quad,meta:{type:'coord_label',points:[{x,y,label:'P'}],range:5}}} ,
+      "Coordinate plane: distance (H/V)":(rng)=>{const horiz=Math.random()<0.5; const y=randInt(rng,-4,4)||1; const x1=randInt(rng,-4,0),x2=x1+randInt(rng,1,5); const p1={x: horiz?x1:0, y: horiz?y:y}, p2={x: horiz?x2:0, y: horiz?y:y+randInt(rng,1,5)}; const dist=horiz?Math.abs(p2.x-p1.x):Math.abs(p2.y-p1.y); p1.label='A'; p2.label='B'; return{q:`Find the distance between A and B in grid units.`,a:String(dist),meta:{type:'coord2',points:[p1,p2],range:5}}} ,
+      "Read bar graphs":(rng)=>{const labels=['A','B','C'],values=[randInt(rng,2,9),randInt(rng,2,9),randInt(rng,2,9)],ask=randInt(rng,0,2);return{q:`From the bar graph, give the value for category ${labels[ask]}.`,a:String(values[ask]),meta:{type:'bar_graph',labels,values}}} ,
+      "Read line graphs":(rng)=>{const labels=['Mon','Tue','Wed','Thu','Fri'],values=[randInt(rng,1,9),randInt(rng,1,9),randInt(rng,1,9),randInt(rng,1,9),randInt(rng,1,9)],ask=choice(rng,[1,3]);return{q:`From the line graph, give the value on ${labels[ask]}.`,a:String(values[ask]),meta:{type:'line_graph',labels,values}}} ,
+      "Interpret tables":(rng)=>{const days=['Mon','Tue','Wed'],fruit=['Apples','Oranges'];const a=randInt(rng,2,9),b=randInt(rng,2,9),c=randInt(rng,2,9),d=randInt(rng,2,9),askDay=choice(rng,days),askFruit=choice(rng,fruit);
+        const table=`<table class='mini'><tr><th></th><th>${days[0]}</th><th>${days[1]}</th><th>${days[2]}</th></tr><tr><th>${fruit[0]}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr><tr><th>${fruit[1]}</th><td>${d}</td><td>${a}</td><td>${b}</td></tr></table>`;
+        const lookup=(f,day)=>{ if(f===fruit[0]){ if(day===days[0])return a; if(day===days[1])return b; return c; } else { if(day===days[0])return d; if(day===days[1])return a; return b; } };
+        return{q:`Use the table to answer: How many ${askFruit} on ${askDay}? ${table}`,a:String(lookup(askFruit,askDay))}} ,
+      "Mean/median/mode/range":(rng)=>{const n=randInt(rng,5,7); const arr=Array.from({length:n},()=>randInt(rng,0,30)); const ask=choice(rng,['mean','median','mode','range']); let ans; if(ask==='mean'){ ans=(arr.reduce((A,B)=>A+B,0)/n).toFixed(2).replace(/\.00$/,''); } else if(ask==='median'){ const s=arr.slice().sort((x,y)=>x-y); ans = n%2? String(s[(n-1)/2]) : ((s[n/2-1]+s[n/2])/2).toString(); } else if(ask==='mode'){ const map={}; arr.forEach(v=>map[v]=(map[v]||0)+1); const max=Math.max(...Object.values(map)); const modes=Object.keys(map).filter(k=>map[k]===max); ans=modes.join(', ');} else { const s=arr.slice().sort((x,y)=>x-y); ans=String(s[s.length-1]-s[0]); } return{q:`Data set: [${arr.join(', ')}]. Compute the ${ask}.`,a:String(ans)}} ,
+      "Probability with coins/dice":(rng)=>{const typ=choice(rng,['coin','die']); if(typ==='coin'){return{q:'Probability of heads on a fair coin?',a:fracHTML(1,2),meta:{type:'coin'}}} else {const event=choice(rng,['an even number','a number greater than 4']);const fav=event==='an even number'?3:2;return{q:`Probability of rolling ${event} on a fair die?`,a:fracHTML(fav,6),meta:{type:'die'}}} } ,
+      "Simple probability fractions":(rng)=>{const red=randInt(rng,1,6),blue=randInt(rng,1,6),total=red+blue;const [sn,sd]=simplifyFrac(red,total);return{q:`A bag has ${red} red and ${blue} blue marbles. Probability of red?`,a:fracHTML(sn,sd),meta:{type:'bag2',red,blue,highlight:'R'}} } ,
+      "Probability word problems":(rng)=>{const g=randInt(rng,1,5),y=randInt(rng,1,5),b=randInt(rng,1,5);const total=g+y+b;const color=choice(rng,['green','yellow','blue']);const fav=color==='green'?g:color==='yellow'?y:b;const [sn,sd]=simplifyFrac(fav,total);return{q:`A jar has ${g} green, ${y} yellow, and ${b} blue beads. Probability of drawing ${color}?`,a:fracHTML(sn,sd),meta:{type:'bag3',g,y,b,highlight:color}}}
+    };
+
+    // ---------- UI wiring ----------
+    const gradeSel=byId('grade'); GRADES.forEach(g=>{const o=document.createElement('option'); o.textContent=g.startsWith('K')?'K':`G${g}`; o.value=g; gradeSel.appendChild(o);}); gradeSel.value='7';
+    const strandSel=byId('strand'); Object.keys(STRANDS).forEach(s=>{const o=document.createElement('option'); o.textContent=s; o.value=s; strandSel.appendChild(o);});
+    const subSel=byId('subtopics');
+    function refreshSubtopics(){
+      subSel.innerHTML='';
+      STRANDS[strandSel.value].forEach(st=>{const o=document.createElement('option'); o.textContent=st; o.value=st; subSel.appendChild(o);});
+      // select all by default
+      for(const opt of subSel.options) opt.selected=true;
+    }
+    strandSel.addEventListener('change',refreshSubtopics); refreshSubtopics();
+
+    byId('dateInput').value=todayStr();
+    byId('seed').value=new Date().toISOString().slice(0,10);
+
+    // Build one printable page — paper style; shows Subtopics (not Strand), hides Seed
+    function buildPageHTML({school, type, studentName, dateStr, grade, subsDisplay, seedText, cols, startNum, items, includeExample}){
+      const colClass = cols===2 ? 'grid md:grid-cols-2 gap-3' : 'grid gap-3';
+      let qHTML='';
+      items.forEach((it,idx)=>{
+        const diagram = maybeDiagramHTML(it.meta);
+        qHTML += `<div class="question">${startNum+idx}. ${it.q}${diagram?diagram:''}<div class="answer-line"></div></div>`;
+      });
+
+      // Optional worked example (unchanged)
+      let exampleHTML='';
+      if(includeExample && items[0]){
+        const firstItem = items[0];
+        let exDiagram='';
+        if(firstItem.meta){ exDiagram = maybeDiagramHTML(firstItem.meta); }
+        const custom = byId('customExample').value.trim();
+        exampleHTML = `<div class="mt-4 border border-blue-200 rounded-xl p-4 bg-blue-50"><h3 class="font-semibold text-blue-700">Worked Example</h3><div class="mt-2 text-sm space-y-1">${custom?`<p>${custom}</p>`:''}${exDiagram}</div></div>`;
+      }
+
+      return `
+        <section class="page bg-white p-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 items-start gap-4 pb-3 border-b-4 border-blue-600">
+            <div class="sm:col-span-1 flex sm:block justify-center sm:justify-start">
+              <div class="text-2xl font-extrabold text-blue-700 leading-tight text-center sm:text-left">${school}</div>
+            </div>
+            <div class="sm:col-span-1 flex items-center justify-center text-center">
+              <div class="w-full">
+                <div class="text-sm"><span class="text-green-700 font-bold">${type}</span></div>
+                <div class="mt-1 text-lg font-semibold">Name: <span class="inline-block min-w-[220px] border-b border-gray-400">${studentName?studentName:'&nbsp;'}</span></div>
+              </div>
+            </div>
+            <div class="sm:col-span-1 text-right">
+              <div class="text-lg font-semibold">Score: <span class="inline-block min-w-[120px] border-b border-gray-400">&nbsp;</span> / <span class="inline-block min-w-[80px] border-gray-400 border-b">&nbsp;</span></div>
+              <div class="mt-3 text-sm"><span class="font-semibold">Date:</span> <span class="inline-block min-w-[120px] border-b border-gray-400 align-bottom">${dateStr}</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm mt-4">
+            <div><span class="font-semibold">Grade:</span> <span>${grade.startsWith('K')?'K':`G${grade}`}</span></div>
+            <div><span class="font-semibold">Subtopics:</span> <span>${subsDisplay}</span></div>
+          </div>
+          <div class="mt-4 ${colClass}">${qHTML}</div>
+        </section>`;
+    }
+
+    function maybeDiagramHTML(meta){ if(!byId('includeDiagrams').checked || !meta) return ''; if(meta.type==='perimeter_rect'||meta.type==='area_rect'){return diagramRect('Width','Length',meta.L,meta.W);} if(meta.type==='angle'){ return diagramAngle(meta.deg);} if(meta.type==='frac_compare'){ return diagramFractionBars(meta.a1,meta.d1,meta.a2,meta.d2);} if(meta.type==='bar_graph'){ return diagramBarGraph(meta.labels,meta.values);} if(meta.type==='line_graph'){ return diagramLineGraph(meta.labels,meta.values);} if(meta.type==='coord'){ return diagramCoordPlane(meta.points, meta.range||5, true);} if(meta.type==='coord2'){ return diagramCoordPlane(meta.points, meta.range||5, true);} if(meta.type==='coord_blank'){ return diagramCoordPlane([], meta.range||5, false);} if(meta.type==='coin'){ return diagramCoin(); } if(meta.type==='die'){ return diagramDie(); } if(meta.type==='bag2'){ return diagramBag2(meta.red, meta.blue, meta.highlight); } if(meta.type==='bag3'){ return diagramBag3(meta.g, meta.y, meta.b, meta.highlight); } return ''; }
+
+    // ---------- Generate ----------
+    function generate(){
+      try{
+        const school=byId('school').value.trim()||'Dream Center Academy Christian School';
+        const studentName=byId('studentName').value.trim();
+        const dateStr=byId('dateInput').value||todayStr();
+        const typeVal=byId('sheetType').value; const displayType=(TYPE_MAP[typeVal]||typeVal);
+        const grade=byId('grade').value; const strand=byId('strand').value;
+        const subs=Array.from(byId('subtopics').selectedOptions).map(o=>o.value);
+        const pages=parseInt(byId('pages').value,10);
+        const perPage=Math.max(1,Math.min(40,parseInt(byId('perPage').value||'12',10)));
+        const cols=parseInt(byId('columns').value,10);
+        const mixMode=byId('mixMode').value; const mixAcross=byId('mixAcross').checked;
+        const seedText=byId('seed').value||todayStr(); const showAnswers=byId('showAnswers').checked; const includeExamples=byId('includeExamples').checked;
+
+        const rng=mulberry32(seedFromString(`${seedText}|${strand}|${grade}|${pages}|${perPage}|${mixMode}|${mixAcross}`));
+
+        // Build generator pool
+        let gens=[];
+        if(mixAcross){
+          Object.keys(STRANDS).forEach(s=>{ STRANDS[s].forEach(st=>{ if(Gen[st]) gens.push(Gen[st]); }); });
+        } else {
+          if(subs.length){ gens = subs.map(s=>Gen[s]).filter(Boolean); }
+          if(gens.length===0){ gens = STRANDS[strand].map(s=>Gen[s]).filter(Boolean); }
+        }
+        if(gens.length===0){ gens = [Gen[Object.values(STRANDS)[0][0]]]; }
+
+        // Helper to get next item (random or balanced)
+        let balIndex=0;
+        function nextItem(){
+          const g = (mixMode==='balanced') ? gens[(balIndex++) % gens.length] : choice(rng, gens);
+          return g(rng, grade);
+        }
+
+        // Prepare subs display (for PDF): use selection or "All subtopics"; if mixed, say Mixed strands
+        let subsDisplay = 'All subtopics';
+        if(mixAcross){
+          subsDisplay = 'Mixed strands';
+        } else if(subs && subs.length){
+          subsDisplay = subs.join(', ');
+        }
+
+        // Build pages
+        const sheets = byId('sheets'); sheets.innerHTML='';
+        const answers=[]; let globalNum=1;
+        for(let p=0;p<pages;p++){
+          const items=[];
+          for(let i=0;i<perPage;i++){ const item=nextItem(); items.push(item); answers.push(`${globalNum}. ${item.a}`); globalNum++; }
+          const html = buildPageHTML({school, type: displayType, studentName, dateStr, grade, subsDisplay, seedText, cols, startNum: p*perPage+1, items, includeExample: includeExamples && p===0});
+          sheets.insertAdjacentHTML('beforeend', html);
+        }
+
+        // Answer key
+        const ansWrap=byId('answersList'); ansWrap.innerHTML='';
+        answers.forEach(a=>{ const li=document.createElement('li'); li.innerHTML=a.replace(/^\d+\.\s*/, ''); ansWrap.appendChild(li); });
+        byId('answerKey').classList.toggle('hidden',!showAnswers);
+      } catch(err){ showError(err && err.message ? err.message : String(err)); }
+    }
+
+    // Buttons
+    byId('generateBtn').addEventListener('click',generate);
+    byId('printBtn').addEventListener('click',()=>window.print());
+    byId('resetBtn').addEventListener('click',()=>location.reload());
+    byId('clearBtn').addEventListener('click',()=>{ try{ byId('studentName').value=''; byId('perPage').value=12; byId('pages').value=1; byId('columns').value=2; byId('mixMode').value='random'; byId('mixAcross').checked=false; byId('showAnswers').checked=false; byId('includeExamples').checked=false; byId('includeDiagrams').checked=true; byId('customExample').value=''; byId('seed').value=new Date().toISOString().slice(0,10); byId('sheets').innerHTML=''; byId('answersList').innerHTML=''; byId('answerKey').classList.add('hidden'); } catch(err){ showError(err.message); } });
+
+    // Footer year & first render
+    byId('yearOut').textContent=new Date().getFullYear();
+    byId('dateInput').value=todayStr();
+    if(!byId('seed').value) byId('seed').value=new Date().toISOString().slice(0,10);
+    generate();
+  </script>
+</body>
+</html>
